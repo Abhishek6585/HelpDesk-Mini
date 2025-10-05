@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelpDesk Mini</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f3f4f6;
+      margin: 0;
+      color: #222;
+    }
+
+    header {
+      background: #2563eb;
+      color: white;
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+
+    header button {
+      background: white;
+      color: #2563eb;
+      border: none;
+      padding: 0.4rem 1rem;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+
+    .ticket-card {
+      background: white;
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .ticket-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .ticket-card h3 {
+      margin: 0;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      margin-top: 0.5rem;
+    }
+
+    .open { background: #dcfce7; color: #166534; }
+    .closed { background: #e5e7eb; color: #444; }
+
+    .sla {
+      font-weight: bold;
+      margin-top: 0.5rem;
+    }
+
+    form {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    form input, form textarea, form select {
+      width: 100%;
+      padding: 0.6rem;
+      margin-top: 0.3rem;
+      margin-bottom: 1rem;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+
+    form button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    #ticketDetails {
+      background: white;
+      padding: 1.5rem;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    #comments {
+      margin-top: 1rem;
+    }
+
+    .comment {
+      background: #f3f4f6;
+      padding: 0.6rem;
+      border-radius: 6px;
+      margin-bottom: 0.5rem;
+    }
+
+    .hidden { display: none; }
+
+    .back-btn {
+      background: #e5e7eb;
+      border: none;
+      padding: 0.4rem 0.8rem;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>HelpDesk Mini</h1>
+    <button id="newTicketBtn">+ New Ticket</button>
+  </header>
+
+  <main>
+    <!-- Dashboard -->
+    <section id="dashboard">
+      <h2>All Tickets</h2>
+      <div id="ticketList"></div>
+    </section>
+
+    <!-- New Ticket Form -->
+    <section id="newTicket" class="hidden">
+      <h2>Create New Ticket</h2>
+      <form id="ticketForm">
+        <label>Title</label>
+        <input type="text" id="title" required />
+        <label>Description</label>
+        <textarea id="description" rows="4" required></textarea>
+        <label>Priority</label>
+        <select id="priority">
+          <option value="Low">Low</option>
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+        </select>
+        <button type="submit">Create Ticket</button>
+      </form>
+    </section>
+
+    <!-- Ticket Details -->
+    <section id="ticketDetails" class="hidden">
+      <button class="back-btn" id="backToDashboard">← Back</button>
+      <h2 id="detailTitle"></h2>
+      <p id="detailDesc"></p>
+      <p class="sla" id="slaStatus"></p>
+      <span class="status" id="detailStatus"></span>
+
+      <div id="comments">
+        <h3>Comments</h3>
+        <div id="commentList"></div>
+        <input type="text" id="newComment" placeholder="Add a comment..." />
+        <button id="addCommentBtn">Add Comment</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const dashboard = document.getElementById('dashboard');
+    const newTicket = document.getElementById('newTicket');
+    const ticketDetails = document.getElementById('ticketDetails');
+    const ticketList = document.getElementById('ticketList');
+    const newTicketBtn = document.getElementById('newTicketBtn');
+    const ticketForm = document.getElementById('ticketForm');
+    const backBtn = document.getElementById('backToDashboard');
+    const addCommentBtn = document.getElementById('addCommentBtn');
+
+    let tickets = JSON.parse(localStorage.getItem('tickets')) || [];
+
+    function showDashboard() {
+      dashboard.classList.remove('hidden');
+      newTicket.classList.add('hidden');
+      ticketDetails.classList.add('hidden');
+      renderTickets();
+    }
+
+    newTicketBtn.onclick = () => {
+      dashboard.classList.add('hidden');
+      ticketDetails.classList.add('hidden');
+      newTicket.classList.remove('hidden');
+    };
+
+    function openTicket(id) {
+      const ticket = tickets.find(t => t.id === id);
+      if (!ticket) return;
+
+      dashboard.classList.add('hidden');
+      newTicket.classList.add('hidden');
+      ticketDetails.classList.remove('hidden');
+
+      document.getElementById('detailTitle').textContent = ticket.title;
+      document.getElementById('detailDesc').textContent = ticket.description;
+      document.getElementById('detailStatus').textContent = ticket.status;
+      document.getElementById('detailStatus').className = 'status ' + (ticket.status === 'open' ? 'open' : 'closed');
+
+      const hrsLeft = Math.ceil((new Date(ticket.sla) - new Date()) / (1000 * 60 * 60));
+      document.getElementById('slaStatus').textContent =
+        hrsLeft > 0 ? `${hrsLeft} hours left (SLA)` : `Overdue by ${Math.abs(hrsLeft)} hours`;
+
+      renderComments(ticket);
+      addCommentBtn.onclick = () => addComment(ticket.id);
+    }
+
+    function renderTickets() {
+      ticketList.innerHTML = '';
+      if (tickets.length === 0) {
+        ticketList.innerHTML = "<p>No tickets yet.</p>";
+        return;
+      }
+      tickets.forEach(ticket => {
+        const div = document.createElement('div');
+        div.className = 'ticket-card';
+        div.innerHTML = `
+          <h3>${ticket.title}</h3>
+          <p>${ticket.description}</p>
+          <div class="sla">${getSLAStatus(ticket.sla)}</div>
+          <span class="status ${ticket.status === 'open' ? 'open' : 'closed'}">${ticket.status}</span>
+        `;
+        div.onclick = () => openTicket(ticket.id);
+        ticketList.appendChild(div);
+      });
+    }
+
+    function getSLAStatus(slaDate) {
+      const hrsLeft = Math.ceil((new Date(slaDate) - new Date()) / (1000 * 60 * 60));
+      return hrsLeft > 0
+        ? `${hrsLeft} hrs left (SLA)`
+        : `Overdue by ${Math.abs(hrsLeft)} hrs`;
+    }
+
+    ticketForm.onsubmit = (e) => {
+      e.preventDefault();
+      const title = document.getElementById('title').value.trim();
+      const description = document.getElementById('description').value.trim();
+      const priority = document.getElementById('priority').value;
+
+      const slaHours = priority === 'High' ? 24 : priority === 'Medium' ? 48 : 72;
+      const slaDate = new Date(Date.now() + slaHours * 3600000).toISOString();
+
+      const newTicket = {
+        id: Date.now(),
+        title,
+        description,
+        priority,
+        status: 'open',
+        sla: slaDate,
+        comments: []
+      };
+
+      tickets.push(newTicket);
+      localStorage.setItem('tickets', JSON.stringify(tickets));
+
+      ticketForm.reset();
+      showDashboard();
+    };
+
+    function renderComments(ticket) {
+      const list = document.getElementById('commentList');
+      list.innerHTML = '';
+      ticket.comments.forEach(c => {
+        const div = document.createElement('div');
+        div.className = 'comment';
+        div.textContent = c;
+        list.appendChild(div);
+      });
+    }
+
+    function addComment(ticketId) {
+      const input = document.getElementById('newComment');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const ticket = tickets.find(t => t.id === ticketId);
+      ticket.comments.push(text);
+      localStorage.setItem('tickets', JSON.stringify(tickets));
+
+      input.value = '';
+      renderComments(ticket);
+    }
+
+    backBtn.onclick = showDashboard;
+    showDashboard();
+  </script>
+</body>
+</html>
